@@ -779,12 +779,22 @@ html,body{height:100%;overflow-x:hidden!important;overflow-y:auto!important}
     $('quizArea').innerHTML=`<div class="panel"><h3>Score: ${score}/7</h3><p>Quiz completed. Every completed quiz gives one bonus Pokémon.</p>${!claimed?'<button id="claimQuizReward" class="primary">Claim bonus Pokémon</button>':'<p class="muted">This quiz reward has already been collected.</p>'}<button id="retryQuiz" class="secondary">Close</button></div>`;
     $('retryQuiz').onclick=renderQuiz;if(!claimed)$('claimQuizReward').onclick=()=>claimQuizReward(week);updateNavAlerts();
   };
-  function claimableReward(){const claimed=new Set(get('claimedAwards',[]));return getAwardDefinitions().some(d=>d.current>=d.target&&!claimed.has(d.id))}
+  function claimableReward(){const claimed=new Set(get('claimedAwards',[]));return awardDefinitions().some(d=>d.current>=d.target&&!claimed.has(d.id))}
   function badge(page,on){const b=document.querySelector(`#mainNav [data-page="${page}"]`);if(!b)return;let n=b.querySelector('.nav-alert');if(on&&!n){n=document.createElement('i');n.className='nav-alert';n.textContent='!';b.appendChild(n)}else if(!on&&n)n.remove()}
   function updateNavAlerts(){badge('home',leftIds().length>0);badge('quiz',quizEnabled());badge('awards',claimableReward());const req=$('friendRequests');badge('friends',!!req&&req.querySelector('.accept-friend'))}
   const oldRenderAwards=renderAwards;renderAwards=function(){oldRenderAwards();updateNavAlerts()};
   if(typeof loadFriends==='function'){const oldLoadFriends=loadFriends;loadFriends=async function(){await oldLoadFriends();updateNavAlerts()}}
   document.addEventListener('DOMContentLoaded',()=>{renderParty();updateNavAlerts();setInterval(updateNavAlerts,30000)});
+})();
+</script>
+
+<script id="freeze-and-motion-hotfix-232">
+(()=>{
+  const unsafeUpdate=updateNavAlerts;
+  updateNavAlerts=function(){try{return unsafeUpdate()}catch(error){console.warn('Notification refresh skipped:',error)}};
+  const unsafeRenderDaily=renderDailyBalls;
+  renderDailyBalls=function(){try{return unsafeRenderDaily()}finally{requestAnimationFrame(()=>{try{startPcScreensaverMotion()}catch(error){console.warn('Party motion restart skipped:',error)}})}};
+  window.addEventListener('pageshow',()=>{setTimeout(()=>{try{renderParty()}catch(error){console.warn(error)}},40)});
 })();
 </script>
 </body></html>
