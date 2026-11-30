@@ -797,4 +797,70 @@ html,body{height:100%;overflow-x:hidden!important;overflow-y:auto!important}
   window.addEventListener('pageshow',()=>{setTimeout(()=>{try{renderParty()}catch(error){console.warn(error)}},40)});
 })();
 </script>
+<style id="final-requested-fixes-233">
+/* Scroll inside the fixed-height app viewport, above the bottom navigation. */
+.app>main{height:100%!important;min-height:0!important;overflow:hidden!important}
+.screen.active{height:100%!important;min-height:0!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;padding-bottom:calc(var(--nav-h,76px) + 72px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important}
+#awards.active,#friends.active{display:block!important;height:100%!important;overflow-y:scroll!important;position:relative!important}
+/* The illustration's pink guide is intentionally not drawn. These percentages define only the invisible collision area. */
+#home .pc-roaming-party{left:4.7%!important;right:4.7%!important;top:18.8%!important;bottom:35.0%!important;width:auto!important;height:auto!important;overflow:hidden!important;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important}
+/* Whole quiz viewport flashes, not only the small answer card. */
+#quiz.quiz-feedback-good::after,#quiz.quiz-feedback-bad::after{content:"";position:fixed;inset:0;z-index:9998;pointer-events:none;animation:quizFullFlash .48s ease both}
+#quiz.quiz-feedback-good::after{background:rgba(83,224,112,.34)}
+#quiz.quiz-feedback-bad::after{background:rgba(239,72,72,.34)}
+@keyframes quizFullFlash{0%,100%{opacity:0}22%,68%{opacity:1}}
+</style>
+<script id="final-requested-fixes-js-233">
+(()=>{
+  /* Direct quiz feedback hook that survives future question rendering changes. */
+  document.addEventListener('click',event=>{
+    const answer=event.target.closest('#quizArea .quiz-answer');
+    if(!answer)return;
+    const quiz=document.getElementById('quiz');
+    if(!quiz)return;
+    setTimeout(()=>{
+      const oldPanel=document.getElementById('quizPanel');
+      const good=!!oldPanel&&oldPanel.classList.contains('quiz-flash-correct');
+      quiz.classList.remove('quiz-feedback-good','quiz-feedback-bad');
+      void quiz.offsetWidth;
+      quiz.classList.add(good?'quiz-feedback-good':'quiz-feedback-bad');
+      setTimeout(()=>quiz.classList.remove('quiz-feedback-good','quiz-feedback-bad'),520);
+    },0);
+  },true);
+
+  /* A successful quiz now immediately starts the guaranteed reward opening. */
+  const previousFinishQuiz=finishQuiz;
+  finishQuiz=function(score){
+    previousFinishQuiz(score);
+    if(score<5)return;
+    const week=quizWeekKey();
+    if(localStorage.getItem('quizRewardWeek')===week)return;
+    const area=document.getElementById('quizArea');
+    if(area)area.insertAdjacentHTML('beforeend','<p class="muted" id="quizRewardPreparing">Preparing your guaranteed Pokémon reward…</p>');
+    setTimeout(async()=>{
+      try{await claimQuizReward(week)}
+      catch(error){
+        console.error(error);
+        const p=document.getElementById('quizRewardPreparing');
+        if(p)p.textContent='The reward could not load. Use Claim bonus Pokémon to try again.';
+        const b=document.getElementById('claimQuizReward');if(b)b.disabled=false;
+      }
+    },650);
+  };
+
+  /* Keep the Party motion bounded to the invisible inner pattern rectangle. */
+  const oldStartMotion=startPcScreensaverMotion;
+  startPcScreensaverMotion=function(){
+    const field=document.getElementById('combinedParty');
+    if(field){field.style.left='4.7%';field.style.right='4.7%';field.style.top='18.8%';field.style.bottom='35%';field.style.border='0';field.style.outline='0'}
+    return oldStartMotion();
+  };
+
+  /* Reset scroll position per menu, while keeping Awards and Friends independently scrollable. */
+  document.addEventListener('click',event=>{
+    const nav=event.target.closest('#mainNav [data-page]');if(!nav)return;
+    const page=document.getElementById(nav.dataset.page);if(page)setTimeout(()=>{page.scrollTop=0},0);
+  },true);
+})();
+</script>
 </body></html>
