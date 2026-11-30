@@ -715,4 +715,76 @@ $('openDaily').onclick=openEvent;repairDailyStreak();renderCounts();renderParty(
   window.addEventListener('pageshow',applyPcTheme);
 })();
 </script>
+<style id="requested-bugfixes-231">
+html,body{height:100%;overflow-x:hidden!important;overflow-y:auto!important}
+#awards,#friends,#quiz{overflow-y:auto!important;overscroll-behavior:contain;padding-bottom:140px!important}
+#awards.active,#friends.active,#quiz.active{min-height:100vh!important;height:auto!important;max-height:none!important}
+#quizPanel{max-width:760px;margin:0 auto!important;padding:14px!important}
+#quizArea .panel{padding:12px!important}
+#quizArea .quiz-compact-image{display:block;width:min(150px,34vw);height:112px;object-fit:contain;margin:0 auto 4px}
+#quizArea .quiz-answer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+#quizArea .quiz-answer-grid button{width:100%;min-height:38px;margin:0!important;padding:7px 8px!important;font-size:12px!important}
+#quizArea h3{margin:5px 0!important}#quizArea p{margin:4px 0!important}
+#quizPanel.quiz-flash-correct{animation:quizGood .42s ease}#quizPanel.quiz-flash-wrong{animation:quizBad .42s ease}
+@keyframes quizGood{0%,100%{background-color:initial}45%{background-color:#bff2c5;box-shadow:0 0 0 9999px rgba(90,220,110,.13)}}
+@keyframes quizBad{0%,100%{background-color:initial}45%{background-color:#ffc8c8;box-shadow:0 0 0 9999px rgba(235,80,80,.13)}}
+#mainNav button{position:relative}.nav-alert{position:absolute!important;right:4px!important;top:3px!important;width:16px!important;height:16px!important;border-radius:50%!important;background:#e63b32!important;color:#fff!important;font:700 11px/16px Arial!important;text-align:center!important;box-shadow:0 0 0 2px #fff!important;z-index:5!important}
+.table-pokeball:not(.used){cursor:pointer}.table-pokeball.chosen{filter:drop-shadow(0 0 5px #fff)}
+@media(max-height:700px){#quiz .page-theme-header{display:none!important}#quiz{padding-top:8px!important}#quizPanel>h2{font-size:18px;margin:2px 0!important}#quizMessage{font-size:11px;margin:2px 0!important}}
+</style>
+<script id="requested-bugfixes-js-231">
+(()=>{
+  let selectedDailySlot=null;
+  const oldSaveCollected=saveCollected;
+  saveCollected=function(row){
+    const ok=oldSaveCollected(row);
+    if(ok&&selectedDailySlot!==null){const k='dailyBallSlots_'+dateKey(),a=get(k,[]);if(!a.includes(selectedDailySlot))a.push(selectedDailySlot);set(k,a);selectedDailySlot=null;renderDailyBalls();updateNavAlerts()}
+    return ok;
+  };
+  renderDailyBalls=function(){
+    const rack=$('dailyBallRack');if(!rack)return;
+    const used=new Set(get('dailyBallSlots_'+dateKey(),[]).map(Number));
+    const opened=Math.min(3,todayIds().length);
+    if(used.size<opened){for(let i=0;i<3&&used.size<opened;i++)used.add(i);set('dailyBallSlots_'+dateKey(),[...used])}
+    rack.innerHTML=[0,1,2].map(i=>`<button class="table-pokeball ${used.has(i)?'used':''}" data-ball="${i}" aria-label="${used.has(i)?'Opened Poké Ball':'Open daily Poké Ball '+(i+1)}"><span></span></button>`).join('');
+    rack.querySelectorAll('.table-pokeball:not(.used)').forEach(ball=>ball.onclick=()=>{selectedDailySlot=Number(ball.dataset.ball);ball.classList.add('chosen');$('openDaily').click()});
+    updateNavAlerts();
+  };
+  const originalOpenEvent=openEvent;
+  openEvent=function(){
+    if(selectedDailySlot!==null){const plan=getPlan(),chosen=plan.ids[selectedDailySlot],left=leftIds();if(left.includes(chosen)){plan.ids=[chosen,...plan.ids.filter(x=>x!==chosen)];set('plan_'+dateKey(),plan)}}
+    return originalOpenEvent();
+  };
+  currentPartyIds=function(){
+    const ids=[];for(const x of get('history',[])){const id=Number(x.id);if(validPokemonId(id)&&!ids.includes(id))ids.push(id);if(ids.length===10)break}return ids.reverse();
+  };
+  addToCurrentParty=function(id){return currentPartyIds()};
+  renderParty=async function(){
+    const ids=currentPartyIds(),d=await hydrateParty(ids);$('combinedParty').innerHTML=ids.length?ids.map((id,i)=>partyTile(id,d,i,ids.length)).join(''):'<div class="pc-empty"><strong>BOX 1</strong><span>No Pokémon yet.</span><small>Open a Poké Ball or claim a challenge reward.</small></div>';
+    document.querySelectorAll('#combinedParty [data-poke]').forEach(x=>x.onclick=()=>openDetail(+x.dataset.poke));renderDailyBalls();requestAnimationFrame(startPcScreensaverMotion);updateNavAlerts();
+  };
+  startQuiz=function(pool){
+    const shuffled=[...pool];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+    let questions=[];while(questions.length<7)questions.push(...shuffled);questions=questions.slice(0,7);let index=0,score=0;
+    function show(){
+      if(index>=7){finishQuiz(score);setTimeout(updateNavAlerts,0);return}
+      const correct=questions[index],all=[...pool].filter(x=>x.id!==correct.id);for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+      const options=[correct,...all.slice(0,3)];for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]]}
+      $('quizArea').innerHTML=`<div class="panel"><p class="muted">Question ${index+1} of 7 · 4 choices</p><img class="quiz-compact-image" src="${correct.image}" style="filter:brightness(${index>=3?0:1})"><h3>${index>=3?'Hard question: identify the silhouette':'Which Pokémon is this?'}</h3><div class="quiz-answer-grid">${options.map(x=>`<button class="secondary quiz-answer" data-id="${x.id}">${x.name.replaceAll('-',' ')}</button>`).join('')}</div></div>`;
+      document.querySelectorAll('.quiz-answer').forEach(b=>b.onclick=()=>{document.querySelectorAll('.quiz-answer').forEach(x=>x.disabled=true);const good=+b.dataset.id===correct.id;if(good)score++;const panel=$('quizPanel');panel.classList.remove('quiz-flash-correct','quiz-flash-wrong');void panel.offsetWidth;panel.classList.add(good?'quiz-flash-correct':'quiz-flash-wrong');setTimeout(()=>{panel.classList.remove('quiz-flash-correct','quiz-flash-wrong');index++;show()},430)});
+    }show();
+  };
+  finishQuiz=function(score){
+    const week=quizWeekKey(),claimed=localStorage.getItem('quizRewardWeek')===week;localStorage.setItem('nextQuizAt',String(Date.now()+48*60*60*1000));localStorage.setItem('successfulQuizzes',String(Number(localStorage.getItem('successfulQuizzes')||0)+1));if(score===7)localStorage.setItem('perfectQuizzes',String(Number(localStorage.getItem('perfectQuizzes')||0)+1));
+    $('quizArea').innerHTML=`<div class="panel"><h3>Score: ${score}/7</h3><p>Quiz completed. Every completed quiz gives one bonus Pokémon.</p>${!claimed?'<button id="claimQuizReward" class="primary">Claim bonus Pokémon</button>':'<p class="muted">This quiz reward has already been collected.</p>'}<button id="retryQuiz" class="secondary">Close</button></div>`;
+    $('retryQuiz').onclick=renderQuiz;if(!claimed)$('claimQuizReward').onclick=()=>claimQuizReward(week);updateNavAlerts();
+  };
+  function claimableReward(){const claimed=new Set(get('claimedAwards',[]));return getAwardDefinitions().some(d=>d.current>=d.target&&!claimed.has(d.id))}
+  function badge(page,on){const b=document.querySelector(`#mainNav [data-page="${page}"]`);if(!b)return;let n=b.querySelector('.nav-alert');if(on&&!n){n=document.createElement('i');n.className='nav-alert';n.textContent='!';b.appendChild(n)}else if(!on&&n)n.remove()}
+  function updateNavAlerts(){badge('home',leftIds().length>0);badge('quiz',quizEnabled());badge('awards',claimableReward());const req=$('friendRequests');badge('friends',!!req&&req.querySelector('.accept-friend'))}
+  const oldRenderAwards=renderAwards;renderAwards=function(){oldRenderAwards();updateNavAlerts()};
+  if(typeof loadFriends==='function'){const oldLoadFriends=loadFriends;loadFriends=async function(){await oldLoadFriends();updateNavAlerts()}}
+  document.addEventListener('DOMContentLoaded',()=>{renderParty();updateNavAlerts();setInterval(updateNavAlerts,30000)});
+})();
+</script>
 </body></html>
