@@ -863,4 +863,71 @@ html,body{height:100%;overflow-x:hidden!important;overflow-y:auto!important}
   },true);
 })();
 </script>
+<style id="party-quiz-fx-234">
+/* Invisible collision wall: only the patterned PC-box interior. No guide/border is rendered. */
+#home .pc-roaming-party{left:4.7%!important;right:4.7%!important;top:18.8%!important;bottom:35%!important;overflow:hidden!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;clip-path:inset(0)!important}
+/* Diamond/Pearl-inspired original capsule effects, without copied game assets. */
+.one-reveal{position:relative;isolation:isolate}.capsule-fx{position:absolute;left:50%;top:38%;width:250px;height:250px;transform:translate(-50%,-50%);pointer-events:none;z-index:-1}
+.capsule-fx i{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:var(--c,#fff);box-shadow:0 0 12px var(--c,#fff);animation:sealBurst .9s ease-out both;transform:rotate(var(--a)) translateX(12px)}
+.capsule-fx.rings::before,.capsule-fx.rings::after{content:"";position:absolute;inset:42%;border:4px solid #8cecff;border-radius:50%;animation:sealRing .9s ease-out both;box-shadow:0 0 16px #75dfff}.capsule-fx.rings::after{animation-delay:.12s;border-color:#ffe36e}
+.capsule-fx.petals i{border-radius:70% 20% 70% 20%;background:#ff8fca}.capsule-fx.stars i{clip-path:polygon(50% 0,61% 36%,100% 38%,69% 59%,79% 100%,50% 75%,21% 100%,31% 59%,0 38%,39% 36%)}
+@keyframes sealBurst{0%{opacity:0;transform:rotate(var(--a)) translateX(8px) scale(.2)}35%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(105px) scale(1.25)}}
+@keyframes sealRing{0%{opacity:0;transform:scale(.15)}35%{opacity:1}100%{opacity:0;transform:scale(2.7)}}
+</style>
+<script id="party-quiz-fx-js-234">
+(()=>{
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  function effectMarkup(seed){
+    const styles=['rings','petals','stars'],style=styles[Math.abs(Number(seed)||0)%styles.length],colors=['#fff','#8cecff','#ffe36e','#ff8fca','#9cff9b'];
+    return `<div class="capsule-fx ${style}">${Array.from({length:18},(_,i)=>`<i style="--a:${i*20}deg;--c:${colors[i%colors.length]};animation-delay:${(i%4)*.035}s"></i>`).join('')}</div>`;
+  }
+  /* Add an original capsule-seal burst whenever a daily or reward Pokémon appears. */
+  const observer=new MutationObserver(()=>{
+    document.querySelectorAll('#openingBody .one-reveal:not([data-fx])').forEach(el=>{el.dataset.fx='1';const img=el.querySelector('img');const seed=(img?.src.match(/(\d+)(?:\D*)$/)||[])[1]||Date.now();el.insertAdjacentHTML('afterbegin',effectMarkup(seed))});
+  });
+  const openingBody=document.getElementById('openingBody');if(openingBody)observer.observe(openingBody,{childList:true,subtree:true});
+
+  /* Clicking an available Party Poké Ball skips the confirmation screen and opens it immediately. */
+  document.addEventListener('click',event=>{
+    const ball=event.target.closest('#dailyBallRack .table-pokeball:not(.used)');if(!ball)return;
+    setTimeout(()=>{const open=document.getElementById('openOne');if(open&&!open.disabled)open.click()},0);
+  },true);
+
+  /* Fully automatic quiz reward: prepare, reveal, and collect without a disappearing claim button. */
+  let autoQuizRewardBusy=false;
+  finishQuiz=function(score){
+    const week=quizWeekKey();
+    localStorage.setItem('nextQuizAt',String(Date.now()+48*60*60*1000));
+    localStorage.setItem('successfulQuizzes',String(Number(localStorage.getItem('successfulQuizzes')||0)+1));
+    if(score===7)localStorage.setItem('perfectQuizzes',String(Number(localStorage.getItem('perfectQuizzes')||0)+1));
+    $('quizArea').innerHTML=`<div class="panel"><h3>Score: ${score}/7</h3><p>Quiz completed. Your Pokémon reward is opening automatically…</p><p class="muted" id="autoQuizRewardStatus">Preparing a unique Pokémon.</p></div>`;
+    if(localStorage.getItem('quizRewardWeek')===week){$('autoQuizRewardStatus').textContent='This quiz reward was already added to your collection.';return}
+    autoCollectQuizReward(week);
+  };
+  async function autoCollectQuizReward(week){
+    if(autoQuizRewardBusy)return;autoQuizRewardBusy=true;
+    const status=$('autoQuizRewardStatus');
+    try{
+      const key='quizReward_'+week,blocked=unavailablePokemonSet([],key);let state=get(key,null);
+      if(!state||state.collected||blocked.has(Number(state.id))){const r=rng(playerId()+'|quiz-auto|'+week+'|'+Date.now()),id=chooseUniquePokemon(r,blocked);state={id,collected:false};set(key,state)}
+      const row=await fetchRow(state.id,'quiz');
+      const o=$('opening'),body=$('openingBody');o.onclick=null;o.classList.remove('hidden');$('openingName').textContent='Quiz reward';$('openingHint').textContent='Your bonus Pokémon is opening';
+      body.innerHTML='<div id="quizAutoBall" class="one-ball"></div>';await sleep(550);$('quizAutoBall').classList.add('open');await sleep(620);
+      body.innerHTML=`${dots()}<div class="one-reveal">${effectMarkup(row.id)}<img src="${row.art}"><h2 style="text-transform:capitalize">${row.p.name}</h2><p>Automatically added to your collection</p></div>`;
+      let seen=get('seen',[]),details=get('details',{}),history=get('history',[]);
+      if(!seen.includes(row.id))seen.push(row.id);
+      details[row.id]={name:row.p.name,image:row.art,pixel:row.bw,types:row.p.types.map(t=>t.type.name),rarity:row.rarity,shiny:row.shiny};
+      if(!history.some(x=>x.id===row.id&&x.source==='Quiz reward'))history.unshift({date:dateKey(),id:row.id,name:row.p.name,image:row.art,rarity:row.rarity,shiny:row.shiny,source:'Quiz reward'});
+      set('seen',seen);set('details',details);set('history',history);addToCurrentParty(row.id);state.collected=true;set(key,state);localStorage.setItem('quizRewardWeek',week);
+      renderCounts();renderDex();renderHistory();renderAwards();renderParty();uploadLocalOnly();
+      await sleep(1450);o.classList.add('hidden');openDetail(row.id);
+    }catch(error){console.error(error);if(status){status.textContent='Reward loading failed. Tap here to retry.';status.style.cursor='pointer';status.onclick=()=>{autoQuizRewardBusy=false;autoCollectQuizReward(week)}}}
+    finally{autoQuizRewardBusy=false}
+  }
+
+  /* Re-assert the exact invisible bounds before every motion run. */
+  const priorMotion=startPcScreensaverMotion;
+  startPcScreensaverMotion=function(){const f=$('combinedParty');if(f){f.style.cssText+=';left:4.7%!important;right:4.7%!important;top:18.8%!important;bottom:35%!important;overflow:hidden!important;border:0!important;outline:0!important;'}return priorMotion()};
+})();
+</script>
 </body></html>
