@@ -1069,4 +1069,96 @@ html,body{height:100%;overflow-x:hidden!important;overflow-y:auto!important}
   const restart=()=>setTimeout(()=>{if(document.getElementById('home')?.classList.contains('active'))startPcScreensaverMotion()},80);window.addEventListener('resize',restart);window.addEventListener('pageshow',restart);restart();
 })();
 </script>
+<style id="direct-claim-motion-css-237">
+/* The movement wall is the full visible PC pattern field itself. */
+#home #combinedParty.pc-roaming-party{
+  position:relative!important;
+  left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  width:auto!important;height:285px!important;min-height:285px!important;
+  margin:0 10px!important;padding:0!important;
+  overflow:hidden!important;clip-path:inset(0)!important;contain:layout paint!important;
+  border:0!important;outline:0!important;box-shadow:none!important;
+}
+#home #combinedParty>.pc-mon{position:absolute!important;width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;margin:0!important;padding:0!important;overflow:hidden!important}
+#home #combinedParty>.pc-mon img{display:block!important;width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;object-fit:contain!important}
+.reward-result-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}.reward-result-actions button{min-width:120px}
+</style>
+<script id="direct-claim-motion-js-237">
+(()=>{
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+  function writeCollectedPokemon(row,source){
+    let seen=get('seen',[]),details=get('details',{}),history=get('history',[]);
+    if(!seen.includes(row.id))seen.push(row.id);
+    details[row.id]={name:row.p.name,image:row.art,pixel:row.bw,types:row.p.types.map(t=>t.type.name),rarity:row.rarity,shiny:row.shiny};
+    if(!history.some(item=>item.id===row.id&&item.source===source))history.unshift({date:dateKey(),id:row.id,name:row.p.name,image:row.art,rarity:row.rarity,shiny:row.shiny,source});
+    set('seen',seen);set('details',details);set('history',history);addToCurrentParty(row.id);
+    renderCounts();renderDex();renderHistory();renderAwards();renderParty();uploadLocalOnly();
+  }
+  function showResult(row,title,continuePage){
+    const modal=$('opening'),body=$('openingBody');
+    modal.classList.remove('hidden');$('openingName').textContent=title;$('openingHint').textContent='Automatically added to your collection';
+    body.innerHTML=`${typeof dots==='function'?dots():''}<div class="one-reveal"><img src="${row.art}"><h2 style="text-transform:capitalize">${row.p.name}</h2><p>Added to your collection</p><div class="reward-result-actions"><button id="directPokedex" class="primary">To Pokédex</button><button id="directContinue" class="secondary">Continue</button></div></div>`;
+    $('directPokedex').onclick=()=>{modal.classList.add('hidden');openDetail(row.id)};
+    $('directContinue').onclick=()=>{modal.classList.add('hidden');if(continuePage)go(continuePage)};
+  }
+
+  /* No intermediate Open Poké Ball / Open later screen. */
+  openEvent=async function(){
+    const left=leftIds();if(!left.length){updateOpenButton();return}
+    const modal=$('opening'),body=$('openingBody');modal.onclick=null;modal.classList.remove('hidden');
+    $('openingName').textContent='Daily opening';$('openingHint').textContent='Opening your Poké Ball…';
+    body.innerHTML='<div id="directDailyBall" class="one-ball open"></div>';
+    try{
+      const row=await fetchRow(left[0]);
+      await wait(520);
+      if(!saveCollected(row)){modal.classList.add('hidden');return}
+      showResult(row,'A Pokémon appeared!','home');
+    }catch(error){console.error(error);modal.classList.add('hidden');alert('The Pokémon could not load. Please try again.')}
+  };
+
+  /* The complete visible PC field is the collision rectangle. */
+  startPcScreensaverMotion=function(){
+    stopPcScreensaverMotion();
+    const field=document.getElementById('combinedParty'),mons=[...field?.querySelectorAll(':scope>.pc-mon')||[]];if(!field||!mons.length)return;
+    const run=pcMotionRun,margin=4,size=48;
+    field.style.cssText+=';position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;height:285px!important;min-height:285px!important;margin:0 10px!important;overflow:hidden!important;';
+    const rect=field.getBoundingClientRect();
+    const states=mons.map((el,index)=>{
+      const id=Number(el.dataset.poke)||index+1,maxX=Math.max(margin,rect.width-size-margin),maxY=Math.max(margin,rect.height-size-margin);
+      el.style.cssText+=';position:absolute!important;left:0!important;top:0!important;width:48px!important;height:48px!important;margin:0!important;padding:0!important;animation:none!important;';
+      const angle=(25+(hash('full-field-angle-'+id)%130))*Math.PI/180,speed=17+(hash('full-field-speed-'+id)%10);let vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed;
+      if(Math.abs(vx)<8)vx=(vx<0?-1:1)*8;if(Math.abs(vy)<8)vy=(vy<0?-1:1)*8;
+      return{el,x:margin+(hash('full-field-x-'+id)%1000)/1000*Math.max(0,maxX-margin),y:margin+(hash('full-field-y-'+id)%1000)/1000*Math.max(0,maxY-margin),vx,vy};
+    });
+    let last=performance.now();
+    function tick(){
+      if(run!==pcMotionRun||!field.isConnected){stopPcScreensaverMotion();return}
+      const now=performance.now(),dt=Math.min(.06,(now-last)/1000),box=field.getBoundingClientRect(),maxX=Math.max(margin,box.width-size-margin),maxY=Math.max(margin,box.height-size-margin);last=now;
+      for(const actor of states){actor.x+=actor.vx*dt;actor.y+=actor.vy*dt;if(actor.x<=margin){actor.x=margin;actor.vx=Math.abs(actor.vx)}else if(actor.x>=maxX){actor.x=maxX;actor.vx=-Math.abs(actor.vx)}if(actor.y<=margin){actor.y=margin;actor.vy=Math.abs(actor.vy)}else if(actor.y>=maxY){actor.y=maxY;actor.vy=-Math.abs(actor.vy)}actor.el.style.setProperty('transform',`translate3d(${actor.x.toFixed(1)}px,${actor.y.toFixed(1)}px,0)`,'important')}
+    }
+    tick();pcMotionTimer=setInterval(tick,80);
+  };
+
+  /* Every completed quiz creates a fresh reward and saves it before showing choices. */
+  let quizAutoRunning=false;
+  finishQuiz=function(score){
+    const serial=Number(localStorage.getItem('quizRewardSerial')||0)+1;localStorage.setItem('quizRewardSerial',String(serial));
+    localStorage.setItem('nextQuizAt',String(Date.now()+48*60*60*1000));localStorage.setItem('successfulQuizzes',String(Number(localStorage.getItem('successfulQuizzes')||0)+1));if(score===7)localStorage.setItem('perfectQuizzes',String(Number(localStorage.getItem('perfectQuizzes')||0)+1));
+    $('quizArea').innerHTML=`<div class="panel"><h3>Score: ${score}/7</h3><p>Your Pokémon reward is opening automatically…</p><p class="muted" id="quizDirectStatus">Preparing a unique Pokémon.</p></div>`;
+    openQuizReward(serial);
+  };
+  async function openQuizReward(serial){
+    if(quizAutoRunning)return;quizAutoRunning=true;const status=$('quizDirectStatus'),key='quizDirectReward_'+playerId()+'_'+serial;
+    try{
+      const blocked=unavailablePokemonSet([],key),random=rng(key+'|'+Date.now()),id=chooseUniquePokemon(random,blocked),row=await fetchRow(id,'quiz');
+      const modal=$('opening'),body=$('openingBody');modal.onclick=null;modal.classList.remove('hidden');$('openingName').textContent='Quiz reward';$('openingHint').textContent='Opening your reward…';body.innerHTML='<div class="one-ball open"></div>';
+      await wait(650);writeCollectedPokemon(row,'Quiz reward');set(key,{id:row.id,collected:true});showResult(row,'Quiz reward','quiz');
+    }catch(error){console.error(error);if(status){status.textContent='Reward failed to load. Tap to retry.';status.style.cursor='pointer';status.onclick=()=>{quizAutoRunning=false;openQuizReward(serial)}}}
+    finally{quizAutoRunning=false}
+  }
+
+  const restart=()=>setTimeout(()=>{if(document.getElementById('home')?.classList.contains('active'))startPcScreensaverMotion()},80);window.addEventListener('resize',restart);window.addEventListener('pageshow',restart);restart();
+})();
+</script>
 </body></html>
