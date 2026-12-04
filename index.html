@@ -1285,4 +1285,18 @@ const install=()=>{
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(install,0));else setTimeout(install,0);
 })();
 </script>
+
+<style id="remove-pokedex-random-dots-final">
+/* The three coloured circles and five grey squares are opening-step indicators. They must never render on Pokedex detail pages. */
+#detail .open-dots,
+#detailBody .open-dots,
+.detail-hero .open-dots,
+#detail .open-dots i,
+#detailBody .open-dots i,
+#detail [class*="dots"],
+#detailBody [class*="dots"]{display:none!important;visibility:hidden!important;opacity:0!important;position:absolute!important;pointer-events:none!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important}
+</style>
+<script id="remove-pokedex-random-dots-observer">
+(()=>{const clean=()=>{const detail=document.getElementById('detail');if(!detail)return;detail.querySelectorAll('.open-dots,[class*="dots"]').forEach(el=>el.remove())};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',clean);else clean();new MutationObserver(clean).observe(document.documentElement,{subtree:true,childList:true})})();
+</script>
 </body></html>
